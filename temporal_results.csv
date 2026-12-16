@@ -1,0 +1,17 @@
+test_year,Model,Set,pr_auc,roc_auc,n_unseen,prevalence,pr_auc_unseen,roc_auc_unseen
+2012,Logistic regression,A,0.093,0.603,1209,0.064,0.059,0.572
+2012,Decision tree,A,0.081,0.568,1209,0.064,0.054,0.51
+2012,Random forest,A,0.107,0.654,1209,0.064,0.061,0.596
+2012,Gradient boosting,A,0.109,0.613,1209,0.064,0.057,0.545
+2012,Logistic regression,B,0.226,0.783,1209,0.064,0.171,0.759
+2012,Decision tree,B,0.169,0.743,1209,0.064,0.121,0.707
+2012,Random forest,B,0.196,0.757,1209,0.064,0.123,0.711
+2012,Gradient boosting,B,0.226,0.77,1209,0.064,0.118,0.715
+2016,Logistic regression,A,0.115,0.627,1374,0.056,0.08,0.607
+2016,Decision tree,A,0.07,0.59,1374,0.056,0.041,0.586
+2016,Random forest,A,0.096,0.649,1374,0.056,0.045,0.59
+2016,Gradient boosting,A,0.105,0.64,1374,0.056,0.053,0.589
+2016,Logistic regression,B,0.307,0.821,1374,0.056,0.098,0.759
+2016,Decision tree,B,0.275,0.814,1374,0.056,0.103,0.762
+2016,Random forest,B,0.297,0.817,1374,0.056,0.151,0.754
+2016,Gradient boosting,B,0.324,0.834,1374,0.056,0.191,0.785

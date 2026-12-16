@@ -1,0 +1,534 @@
+%% Foundations of Data Science 2026/27 -- project report
+%% ACM Conference Proceedings Primary Article Template (acmart, sigconf)
+%% Limit: 8 pages for the body (excluding references and appendices).
+%% Search for "TODO" (in red in the PDF) to find everything that still needs content.
+\documentclass[sigconf,nonacm]{acmart}
+
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{tikz}
+\usepackage{placeins}
+\usepackage{float}
+\graphicspath{{../}{./}} % figures/ is at the project root (../figures) or next to main.tex
+\usetikzlibrary{positioning,arrows.meta,shapes.multipart}
+
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+\newcommand{\fgp}{\texttt{fg-data-}\allowbreak\texttt{profiling}}
+\newcommand{\figplaceholder}[2]{\fbox{\parbox[c][#1][c]{0.92\linewidth}{\centering\todo{#2}}}}
+
+\begin{document}
+\setlength{\tabcolsep}{4pt}
+
+\title{What Drives Olympic Victory in Athletics? Physical Profile, Experience and Country as Predictors of Medal Success}
+
+\author{Clara Forrellat}
+\affiliation{\institution{Faculdade de Ci\^encias, Universidade de Lisboa}\city{Lisbon}\country{Portugal}}
+\author{Matilde Fortes}
+\affiliation{\institution{Faculdade de Ci\^encias, Universidade de Lisboa}\city{Lisbon}\country{Portugal}}
+\author{Sara Rebolo}
+\affiliation{\institution{Faculdade de Ci\^encias, Universidade de Lisboa}\city{Lisbon}\country{Portugal}}
+\author{Tom\'as Camacho}
+\affiliation{\institution{Faculdade de Ci\^encias, Universidade de Lisboa}\city{Lisbon}\country{Portugal}}
+
+
+\begin{abstract}
+Athletics brings together very different events, from sprints to throws, and it is unclear which athlete characteristics are associated with winning an Olympic medal in each of them. We study this question with open data on individual athletes at the Summer Olympic Games between 1988 and 2016. We integrate a results dataset with a biographical dataset (age, height, weight) through a name-, country-, year- and event-based matching procedure, obtaining 14,731 athlete--Games--event-category records, of which 6.4\% correspond to medals. We compare interpretable models (logistic regression, decision tree) with black-box models (random forest, gradient boosting) under athlete-grouped and temporal validation, and explain the best model with SHAP. The best-performing model, gradient boosting with the extended feature set, achieved a PR-AUC of 0.227, compared with 0.088 using physical characteristics alone and a prevalence baseline of 0.064. Previous Olympic experience and historical country strength emerged as the most influential predictors, while logistic regression achieved comparable performance (PR-AUC = 0.214). We discuss the limitations of the data, notably static height and weight records and the associational nature of the findings.
+\end{abstract}
+
+\keywords{Olympic Games, athletics, classification, interpretable machine learning, SHAP, data integration}
+
+\maketitle
+
+%% =====================================================================
+\section{Introduction}
+\subsection{Context and Motivation}
+Different sports require distinct physical, physiological, and anthropometric characteristics, reflecting the specific demands associated with each type of competition. This diversity is particularly evident in athletics, which encompasses the largest number of events in the Olympic programme, ranging from short-distance sprints to the marathon and from jumping to throwing disciplines. While sprinting and jumping events place greater emphasis on speed, power, and explosiveness, distance running relies primarily on endurance, whereas throwing events require substantial strength and body mass. Consequently, the characteristics associated with elite performance and Olympic success are likely to differ across disciplines.
+
+Understanding which athlete characteristics distinguish Olympic medallists from non-medallists is therefore particularly relevant in athletics. Previous studies have shown that national Olympic success is associated with a range of economic, demographic, and institutional factors. However, less attention has been devoted to identifying the individual-level characteristics associated with winning an Olympic medal. This study investigates, by using open data, which athlete characteristics are most strongly associated with Olympic medal success in athletics.
+
+\subsection{Goals and Contributions}
+As previously discussed, the main goal of this study is to identify the athlete characteristics most strongly associated with Olympic medal success across athletics disciplines, thereby addressing the research question: \emph{Which athlete characteristics are most strongly associated with winning an Olympic medal in athletics?}  Specifically, the study pursues three objectives:
+
+\begin{itemize}
+    \item examine the association of sex, age, height, body mass, and body mass index (BMI) with the probability of winning an Olympic medal within each event category;
+    \item assess the additional contribution of Olympic experience and country affiliation beyond athletes' physical profiles
+      \item identify the variables most strongly associated with medal success by comparing interpretable and black-box machine learning models.
+\end{itemize}
+
+Addressing these objectives involves several methodological challenges. First, the substantial heterogeneity across athletics disciplines requires an analytical approach that accounts for differences in their physical and physiological demands. Second, medal-winning observations represent a small minority of the dataset \(6.4 \% \), resulting in class imbalance that must be considered during model training and evaluation. Third, integrating the two data sources presents record-linkage challenges due to differences in athlete identifiers and name formats. Furthermore, height and body mass measurements are recorded as static athlete-level characteristics rather than as time-varying measurements.
+
+This study contributes to the literature by developing and documenting an integrated athlete-level dataset comprising 14,731 records from two open data sources. It also introduces a record-linkage procedure that achieves near-complete matching between the two sources, substantially outperforming exact matching based on athlete name, country, and year, which links fewer than 40\% of records. Furthermore, the study provides a comparative evaluation of interpretable and black-box classification models using athlete-grouped and temporal validation strategies, complemented by SHAP-based explanations to assess the relative importance of individual variables. Beyond the methodological contributions, the study provides insights into the athlete characteristics associated with Olympic medal success in athletics, while discussing the scope and limitations of these associations, particularly the distinction between predictive relationships and causal effects. The code and procedures used in this study are available at [repository link].
+
+
+
+\subsection{Report Overview}
+This document is organised as follows:
+
+\begin{enumerate}
+    \item \textbf{Introduction} presents the context and motivation of the study, defines the research question, and outlines its main objectives and contributions.
+    
+    \item \textbf{Background} introduces the theoretical foundations required to understand the study, covering binary classification, machine learning algorithms, ensemble learning, and model interpretability and explainability.
+    
+    \item \textbf{Related Work} reviews existing research on the determinants of Olympic success, focusing on national-level factors, athlete-level characteristics, and previous approaches to analysing athletic performance. It concludes by identifying the research gap addressed by this study.
+    
+    \item \textbf{Data} describes the datasets used in the study, their main characteristics and limitations, and the procedures applied to filter, preprocess, and integrate the data into the final athlete-level dataset.
+    
+    \item \textbf{Methods} presents the modelling approach, including the definition of the target variable and feature sets, the classification algorithms, the validation strategies, and the evaluation and interpretation techniques employed.
+    
+    \item \textbf{Results and Discussion} presents and analyses the exploratory findings and predictive performance of the models. It also examines the contribution of the different feature sets, interprets the most influential predictors, and discusses the implications and limitations of the results.
+    
+    \item \textbf{Conclusions} summarises the main findings in relation to the research question, discusses the study's limitations, and suggests directions for future research.
+\end{enumerate}
+
+%% =====================================================================
+\section{Background}
+This section presents the theoretical background of this work, introducing the fundamental concepts of predictive modelling, including binary classification, model interpretability and explainability.
+
+\subsection{Binary Classification Models}
+Binary classification is a supervised machine learning task that aims to assign observations to one of two possible classes. It is commonly used to model binary outcomes, such as predicting whether an athlete wins an Olympic medal. Several algorithms can be applied depending on the dataset characteristics and the objectives of the analysis, including Logistic Regression, Decision Trees, Random Forests, and Gradient Boosting.
+
+Supervised learning relies on labelled data to identify patterns and relationships between input features and a target variable, allowing models to classify previously unseen observations.
+
+\subsubsection{Logistic Regression}
+Logistic Regression is a statistical algorithm commonly used for binary classification. It estimates the probability of an observation belonging to a given class, producing values between 0 and 1. These probabilities are converted into class predictions using a predefined threshold~\cite{saha_manickavasagan_2021}.
+
+\subsubsection{Decision Trees}
+Decision Trees are supervised learning algorithms that classify observations through a tree-like structure composed of a root node, internal decision nodes, and leaf nodes. They recursively split the dataset based on feature values, using criteria such as Gini impurity or entropy to determine the optimal splits and assign class labels ~\cite{saha_manickavasagan_2021}.
+
+\subsection{Bagging and Boosting} 
+
+Bagging trains multiple models independently on different bootstrap samples of the training data. Their predictions are then combined through majority voting in classification tasks or averaging in regression tasks. This approach primarily reduces variance and improves model stability. Random Forest is a well-known example of a bagging-based algorithm~\cite{clark_lee_2025}.
+
+In contrast, boosting trains models sequentially, with each successive model focusing on correcting the errors made by previous ones. Their predictions are combined to produce a final output, progressively improving predictive performance~\cite{clark_lee_2025}.
+
+\subsubsection{Random Forest}
+
+Random Forest is a bagging-based ensemble algorithm that combines multiple Decision Trees trained independently on different bootstrap samples of the training data. At each split, a random subset of features is considered, increasing diversity among the trees. The final classification is determined through majority voting across all individual trees. By combining multiple trees, Random Forest reduces prediction variance, improves robustness and generalisation, and limits the risk of overfitting~\cite{breiman2001}.
+
+\subsubsection{Gradient Boosting}
+
+Gradient Boosting is a boosting-based ensemble algorithm that builds models sequentially, with each new model attempting to correct the residual errors of the previous ones. By combining multiple weak learners, it progressively improves predictive accuracy and captures complex, non-linear relationships between input features and the target variable. However, excessive model complexity may increase the risk of overfitting~\cite{clark_lee_2025,friedman_2001}.
+
+\subsection{Model Interpretability and Explainability}
+
+Interpretability is generally associated with understanding the relationship between a model's inputs and outputs, particularly the extent to which humans can intuitively understand the reasons behind its predictions. In other words, the more interpretable a machine learning model is, the easier it is to identify which input features are associated with a particular output \cite{linardatos_papastefanopoulos_kotsiantis_2020}.
+
+Explainability, on the other hand, is more closely related to understanding the internal mechanisms and decision-making processes of a machine learning model. A model may provide outputs that are relatively easy to interpret without necessarily allowing a comprehensive understanding of its internal mechanisms. Consequently, interpretability does not necessarily imply explainability, nor does explainability automatically guarantee interpretability \cite{linardatos_papastefanopoulos_kotsiantis_2020}. 
+
+One approach to improving model explainability is SHapley Additive exPlanations (SHAP), a method based on cooperative game theory that quantifies the contribution of each feature to individual model predictions. SHAP assigns a Shapley value to each feature, indicating its contribution to a prediction relative to a reference value. These values can be used to explain individual predictions and to assess feature importance across the model's predictions \cite{linardatos_papastefanopoulos_kotsiantis_2020}.
+
+
+%% =====================================================================
+\section{Related Work}\label{sec:related}
+This section reviews previous research on Olympic success and athletic performance, with particular emphasis on the factors associated with medal-winning performance. It also examines existing approaches to interpretable machine learning and model evaluation, providing an overview of the methods commonly used to analyse and predict athletic performance.
+
+\subsection{National-level determinants of Olympic success}
+
+A substantial body of research in sports economics has examined national Olympic success by considering a range of economic, demographic, and institutional determinants. Among these, economic resources, particularly Gross Domestic Product (GDP), have consistently emerged as important predictors of national Olympic performance.
+
+Bernard and Busse~\cite{bernard2004} identify a positive relationship between GDP and countries' shares of Olympic medals, suggesting that nations with comparable economic resources tend to achieve similar levels of success. However, their findings also reveal that former Soviet Union and Eastern Bloc countries historically outperformed expectations based on GDP and previous Olympic performance. This suggests that institutional arrangements and strategic government investment may have played an important role in shaping Olympic outcomes. Overall, their results indicate that economic resources alone cannot fully account for cross-country differences in Olympic performance.
+
+Johnson and Ali~\cite{johnson2004} examine the economic and political determinants of Olympic participation and medal success across both the Summer and Winter Olympic Games. Their findings indicate that GDP per capita has a positive effect on the number of medals won, with a stronger effect in the Summer Games. Population size also has a positive association with medal performance in the Summer Olympics, highlighting the potential importance of demographic scale in explaining cross-national differences in sporting success.
+
+Similarly, Scelles et al.~\cite{scelles_andreff_bonnal_andreff_favard_2020} confirm the importance of a broader set of determinants of Olympic performance. Their results show that economic, political, contingent (particularly host-country status), and regional factors exert a substantial influence on national medal totals. These findings reinforce the view that Olympic success results from the interaction of multiple country-specific characteristics rather than from economic resources alone.
+
+Beyond macroeconomic and demographic factors, the organisation and development of elite sport systems have also received considerable attention. De Bosscher et al.~\cite{debosscher2009} compare elite sport systems and policies across six countries to identify potential determinants of international sporting success. Although their findings are not conclusive, they suggest that several policy pillars may contribute to the effectiveness of national elite sport systems. In particular, the countries achieving greater sporting success placed considerable emphasis on financial resources (Pillar 1), athlete support and post-career assistance (Pillar 5), training facilities (Pillar 6), and, to some extent, coach development (Pillar 7). These findings highlight the potential role of targeted public policies and institutional investment in fostering international sporting success.
+
+
+
+
+\subsection{Athlete-level anthropometric determinants}
+
+At the individual level, research in sports science has extensively examined the relationship between athletes' physical characteristics and competitive performance. Norton and Olds~\cite{norton2001} discuss the morphological evolution and specialisation of elite athletes, arguing that physical characteristics are closely associated with the demands of different sporting disciplines. In particular, body height and mass influence athletic suitability and performance, although their relevance varies considerably across sports.
+
+Several studies provide empirical evidence of these relationships. Charles and Bejan~\cite{charles2009} investigate the association between body size, shape, and the evolution of world-record speeds in running and swimming. Norton and Olds~\cite{norton2001} examine changes in the morphological characteristics of elite athletes over the twentieth century, while Zaras et al.~\cite{zaras2021} highlight the importance of lean body mass and muscular characteristics. Similarly, Gorzi et al.~\cite{gorzi2022} identify height and body mass as relevant performance-related characteristics in specific jumping and throwing disciplines.
+
+Although these studies consistently demonstrate the relevance of anthropometric characteristics, their findings also suggest that physical attributes should be interpreted in relation to the specific demands of each discipline. For instance, characteristics associated with successful performance in throwing events may differ substantially from those required in endurance or sprint events. This limits the applicability of generalised anthropometric models across different sporting disciplines and supports the need to account for event-specific differences when analysing Olympic performance.
+
+A more specific investigation was conducted by Sedeaud et al.~\cite{sedeaud2014}, who analysed anthropometric and performance data from the top 100 male international athletes across track and road-running disciplines, ranging from the 100 m sprint to the marathon, between 1996 and 2011. The variables included body mass, height, body mass index (BMI), and running velocity. By classifying athletes according to performance deciles, the authors identified BMI as a relevant indicator for distinguishing anthropometric profiles across disciplines and performance levels. This reinforces the relationship between body composition and running performance. However, the focus on male athletes and selected running disciplines limits the generalisation of these findings to female athletes and other sporting events. Furthermore, the use of performance rankings provides insights into competitive differences but does not directly establish the factors associated with Olympic medal attainment.
+
+Beyond anthropometric characteristics, age and previous competitive performance have also been investigated as determinants of athletic success. Hollings et al.~\cite{hollings2014} identify differences in peak-performance age across track-and-field disciplines, showing that throwers generally reach peak performance later than runners and jumpers. Similarly, Gorzi et al.~\cite{gorzi2022} examine age-related performance progression and highlight the importance of previous performances in predicting future athletic results.
+
+Overall, the literature highlights the importance of individual characteristics in explaining athletic performance, particularly anthropometric attributes such as height, body mass, and body composition. However, their influence varies across sporting disciplines, reflecting the specific physical demands of each event. In addition, age and previous competitive performance contribute to differences in athletes' performance trajectories and potential for success. These findings suggest that Olympic performance should be analysed by considering both athletes' physical profiles and their sport-specific characteristics
+
+
+\subsection{Problem Formulation}
+
+The reviewed literature identifies anthropometric characteristics, age, previous performance, and national-level factors as relevant determinants of athletic success. However, these factors have predominantly been investigated separately, often focusing on specific disciplines, athlete populations, or performance indicators. Furthermore, a distinction must be made between general athletic performance and Olympic medal attainment, as the factors associated with elite performance do not necessarily translate directly into Olympic success. Medal outcomes may also be influenced by competitive experience, qualification opportunities, and the sporting resources available within each country.
+
+Addressing this gap, the present study adopts an athlete-level binary classification framework to investigate Olympic medal attainment across individual athletics events. It integrates three dimensions of potential predictive information: individual physical characteristics, previous Olympic experience and achievements, and country-level historical performance. This approach aims to provide a more comprehensive assessment of the factors associated with medal success while accounting for both athlete-specific attributes and the broader national context. In particular, it investigates the extent to which these variables contribute to distinguishing medallists from non-medallists and whether their combined use improves predictive performance.
+
+From a methodological perspective, the study also addresses the trade-off between predictive performance and model interpretability. Rudin~\cite{rudin2019} advocates the use of inherently interpretable models, particularly in high-stakes applications, rather than relying exclusively on post-hoc explanations of complex models. Following this perspective, the study compares interpretable classifiers, such as Logistic Regression and Decision Trees, with ensemble-based approaches, including Random Forest~\cite{breiman2001} and Gradient Boosting. SHAP (SHapley Additive exPlanations)~\cite{lundberg2017} is further employed to examine the contribution of individual features to model predictions, providing additional insight into the relationships identified by the more complex models.
+
+Finally, given the low proportion of medal-winning athletes in the dataset, class imbalance represents an important challenge for model evaluation. Accuracy alone may provide a misleading assessment of predictive performance, as models may achieve high accuracy while failing to identify medallists effectively. Therefore, particular emphasis is placed on precision-recall analysis, which Saito and Rehmsmeier~\cite{saito2015} identify as particularly informative for evaluating classifiers under imbalanced class distributions. This evaluation strategy allows predictive performance to be assessed with greater attention to the identification of medal-winning athletes.
+
+%% =====================================================================
+\section{Data}\label{sec:data}
+
+\subsection{Data sources}
+We use two open datasets from Kaggle (Table~\ref{tab:sources}). The results dataset, \textit{Olympics History 1896--2024: Athletes and Results}~\cite{resultsdata}, has one row per athlete and event at the Summer Games, with sex, country (NOC), year, event and the result (gold, silver, bronze or no medal). The biographical dataset, \textit{Summer Olympics Medals (1896--2024)}~\cite{physdata}, adds age, height, weight and a stable athlete identifier. We restrict the study to athletics at the Summer Games from 1988 onwards.
+
+\begin{table}[t]
+\caption{The two source datasets.}\label{tab:sources}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrr}
+\toprule
+ & Results & Biographical \\
+\midrule
+Rows & 252,565 & 300,714 \\
+Attributes & 11 & 15 \\
+Period & 1896--2024 & 1896--2024 \\
+Key content & event, medal & age, height, weight \\
+Athlete identifier & unstable & stable \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Data quality and missing data}
+Profiling both datasets with \fgp{} (Section~\ref{sec:tools}) revealed the following issues, which shaped our cleaning strategy.
+\begin{itemize}
+\item \textbf{Unstable athlete identifier.} In the results dataset, \texttt{player\_id} is not a stable athlete identifier, as the same athlete may have different identifiers across events and Olympic editions. We therefore identify athletes by name and country, and by the stable \texttt{ID} after the integration.
+\item \textbf{Different name formats.} The results dataset uses first and last name (without accents, sometimes with fragments such as ``Gloria Uibel-)''), whereas the biographical dataset uses the full name.
+\item \textbf{Missing biographical data.} Height and weight are missing in about 30\% of the biographical dataset. In our scope (athletics, 1988--2016) only 2.1\% of the records have no height or weight and 0.2\% no age. For Tokyo 2020 and Paris 2024 the dataset has \emph{no} height, weight, sport or event, so the integrated analysis covers eight Games (1988--2016).
+\item \textbf{Static height and weight.} For every athlete with two or more Games, height and weight are identical across Games, i.e.\ they are athlete attributes, not measurements at each Games.
+\item \textbf{Event naming.} Event labels change across editions (e.g.\ ``10,000 metres'' and ``10,000m''), which broke a first version of our event grouping.
+\item \textbf{Extreme but plausible values.} A few records have BMI below 15.5 or above 38, or ages below 16. They are consistent with distance runners, throwers and young athletes, so we keep them and flag them.
+\end{itemize}
+The attribute-level description and the operation applied to each attribute are in Appendix~\ref{app:attributes}.
+
+\subsection{Cleaning and entity resolution}
+\paragraph{Event categories.} Athletics events are grouped into nine categories: sprints, hurdles and steeplechase, middle distance, long distance, marathon, race walking, jumps, throws and combined events. Relay events are excluded because the medal belongs to a team. Women's 3,000\,m (1988 and 1992) is grouped with long distance.
+
+\paragraph{Linking the two datasets.} Matching on exact name, country and year links only 38.8\% of the athlete--Games records (27.3\% of the medallists), because of the name-format differences above. We instead match on \emph{country, year, sex, first name token, last name token and event category}, after removing accents, punctuation and quotation marks. In a validation run where the event category was not part of the key, the categories of the matched pairs agreed in all cases. 5 keys matched more than one biographical athlete and were removed.
+
+\paragraph{Missing values.} Height, weight and BMI (about 2.1\% missing) are imputed with the mean of the athlete's group (event category and sex), computed on the training data only, together with a missing-value indicator. We apply the same strategy with age. 
+
+\subsection{Integrated data model}
+Figure~\ref{fig:er} shows the integrated model. An athlete has stable biographical attributes, a participation represents a unique combination of athlete, Olympic Games and event category, containing age at that respective Games, the experience variables and the medal outcome. Historical country-level performance is represented separately for each country and Olympic edition. This structure distinguishes stable athlete characteristics from participation-specific and country-level information, reflecting the unit of analysis adopted in this study.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  ent/.style={draw, rectangle split, rectangle split parts=2, align=left, font=\scriptsize, inner sep=3pt, minimum width=2.9cm},
+  rel/.style={font=\scriptsize}]
+\node[ent] (ath) {\textbf{ATHLETE}\nodepart{second}\underline{bio\_id}\\ sex\\ height\_cm\\ weight\_kg\\ bmi};
+\node[ent, right=3.2cm of ath] (par) {\textbf{PARTICIPATION}\nodepart{second}\underline{bio\_id (FK)}\\ \underline{games\_year (FK)}\\ \underline{event\_category (FK)}\\ noc (FK)\\ age\\ prior\_games\\ prior\_medals\\ medal (target)};
+\node[ent, right=3.2cm of par] (gam) {\textbf{GAMES}\nodepart{second}\underline{year}\\ city};
+\node[ent, below=1.1cm of par, xshift=-3.3cm] (evt) {\textbf{EVENT\_CATEGORY}\nodepart{second}\underline{name}\\ example events};
+\node[ent, below=1.1cm of par, xshift=3.3cm] (cty) {\textbf{COUNTRY\_GAMES}\nodepart{second}\underline{noc (FK)}\\ \underline{games\_year (FK)}\\ prev\_two\_games\_medals};
+\draw (ath.east) -- node[rel, pos=0.12, above]{1} node[rel, pos=0.88, above]{N} (par.west);
+\draw (par.east) -- node[rel, pos=0.12, above]{N} node[rel, pos=0.88, above]{1} (gam.west);
+\draw (par.south west) -- node[rel, pos=0.15, left]{N} node[rel, pos=0.85, left]{1} (evt.north);
+\draw (par.south east) -- node[rel, pos=0.15, right]{N} node[rel, pos=0.85, right]{1} (cty.north);
+\end{tikzpicture}
+\caption{Integrated relational model (underlined: primary key; FK: foreign key).}\label{fig:er}
+\end{figure*}
+
+\subsection{Integration and resulting dataset}
+
+The integration pipeline consists of five main steps: (i) filtering athletics records from 1988 onwards; (ii) grouping events into categories and excluding relay events; (iii) aggregating the data at the athlete × Games × event category level, with the target variable indicating whether the athlete won at least one medal in that category at the corresponding Games; (iv) linking athletes to their biographical attributes; and (v) deriving experience-related features, including previous Olympic participations and previous medal-winning events, based on the full historical records available in the biographical dataset. Table~\ref{tab:funnel} illustrates the reduction in the number of records throughout the integration process, while Table~\ref{tab:cat} presents the composition of the final dataset. Examples of the original, extracted, and integrated data are provided in Appendix~\ref{app:excerpts}.
+
+\begin{table}[t]
+\caption{From the source data to the analysis dataset.}\label{tab:funnel}
+\small
+\begin{tabularx}{\columnwidth}{Xr}
+\toprule
+Step & Count \\
+\midrule
+Athletics entries since 1988 (results dataset) & 22,845 \\
+\quad of which relays (excluded) & 3,852 \\
+Individual entries, 1988--2024 & 18,993 \\
+Athletes (name + NOC), 1988--2024 & 12,565 \\
+\quad medallists & 967 \\
+Linked records, 1988--2016 & 14,736 \\
+Analysis records (ambiguous removed) & 14,731 \\
+\quad athletes (5,738 men, 4,207 women) & 9,945 \\
+\quad medal records (6.4\%) & 950 \\
+\quad athletes with a medal & 755 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[t]
+\caption{Records, athletes and medal rate per event category in the analysis dataset (1988--2016, relays excluded).}\label{tab:cat}
+\footnotesize
+\begin{tabular}{lrrrr}
+\toprule
+Category & Records & Athletes & Medals & Rate (\%) \\
+\midrule
+Sprints & 2,752 & 2,030 & 120 & 4.4 \\
+Jumps & 2,157 & 1,452 & 180 & 8.3 \\
+Throws & 2,110 & 1,265 & 181 & 8.6 \\
+Hurdles \& Steeplechase & 1,770 & 1,278 & 129 & 7.3 \\
+Marathon & 1,601 & 1,241 & 48 & 3.0 \\
+Middle Distance & 1,441 & 1,068 & 93 & 6.5 \\
+Race Walking & 1,188 & 705 & 66 & 5.6 \\
+Long Distance & 1,147 & 876 & 85 & 7.4 \\
+Combined Events & 565 & 390 & 48 & 8.5 \\
+\midrule
+Total & 14,731 & 9,945 & 950 & 6.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+%% =====================================================================
+\section{Methods}\label{sec:methods}
+
+The unit of analysis is an athlete participating in a given event category at a specific Olympic Games edition. The target variable is binary, taking the value 1 if the athlete won at least one medal in that category at that edition, and 0 otherwise. Since only approximately 4.6\% of medal-winning records involve athletes winning multiple medals within the same event category, little information is lost through this binarisation. In fact, using the number of medals as a numerical target would provide limited additional information, as the target would predominantly take values of 0 and 1. Therefore, the problem is formulated as a supervised binary classification task, in which models estimate the probability of an athlete winning at least one medal in a given event category at a specific Olympic Games edition.
+
+\subsection{Features}
+Two feature sets are defined to assess the relative contribution of different athlete characteristics to Olympic medal success.
+
+\textbf{Set A -- Physical profile.} This set includes sex, age, height, weight, BMI, event category and a missing-value indicator. Age, height, weight and BMI are standardised using z-scores within event category and sex, with standardisation statistics computed exclusively from the training data. This approach accounts for differences in physical characteristics across event categories and sexes.
+
+\textbf{Set B -- Extended profile.} This set extends Set A by incorporating Olympic experience and historical country-level performance. Olympic experience is represented by the number of previous Olympic Games and the log-transformed number of previous medals. Country strength is represented by the log-transformed number of athletics medals won by the athlete's country in the two preceding Olympic editions. Both logarithmic transformations use $\log(1+x)$, allowing zero values to be retained and reducing the influence of extreme values. Historical variables are computed using information from earlier Olympic editions only, preventing the inclusion of future information in the modelling process. Comparing the two feature sets allows us to assess whether Olympic experience and historical country-level performance provide additional predictive value beyond the athlete's physical profile.
+
+Historical country codes were harmonised to improve consistency when computing country-level medal histories across Olympic editions.
+
+\subsection{Models}
+We compare two interpretable models, logistic regression and a shallow decision tree, with two black boxes, a random forest and gradient boosting. Logistic regression gives odds ratios, the tree gives readable rules, and the ensembles capture non-linearities and interactions. Baselines are the class prevalence and a model that uses previous medals only. Logistic regression uses L2 regularisation with $C=1.0$. The decision tree is restricted to a maximum depth of 4 and a minimum of 50 samples per leaf. Random forest uses 200 trees, a minimum of 5 samples per leaf and square-root feature sampling. Gradient boosting uses 100 trees, a maximum depth of 3, a learning rate of 0.05 and a subsampling rate of 0.8. These hyperparameters were fixed rather than selected through a systematic hyperparameter search, prioritising methodological simplicity and interpretability where applicable.
+
+\subsection{Validation and metrics}
+Because height and weight are static across Olympic editions, repeated observations of the same athlete may allow a model to memorise athlete-specific patterns. Our main validation is therefore \textbf{five-fold stratified group cross-validation, grouped by athlete}, ensuring that all observations of the same athlete remain within the same fold. As a second scheme we use an \textbf{expanding temporal window}, training on earlier Games and testing on 2012 and 2016, and we also report the results for athletes not seen in training.
+
+Since only 6.4\% of the records are positive, the main metric is the area under the precision--recall curve (PR-AUC); we also report ROC-AUC, F1, precision and recall. Differences between feature sets are assessed with a bootstrap that resamples athletes. The classification threshold is selected by maximising the F1-score through an inner three-fold athlete-grouped cross-validation, using only the training data. Model performance is reported as the mean and standard deviation across the five outer folds.
+
+\subsection{Explainability}
+For the interpretable models we report odds ratios (logistic regression, with athlete-clustered standard errors) and decision rules. For the best black-box model we compute SHAP values~\cite{lundberg2017} and compare the ranking of variables with the interpretable models. For the explanatory decision rules, an additional decision tree with a maximum depth of 3 is fitted to improve readability. SHAP feature importance is assessed using the mean absolute SHAP value of each feature.
+
+\subsection{Ethical and regulatory considerations}
+\textbf{Data privacy and consent.} Although the datasets are publicly available, they contain personal information about identifiable athletes. Therefore, their use must consider the principles of the General Data Protection Regulation (GDPR)~\cite{gdpr2016}, particularly data minimisation and purpose limitation. Personal identifiers are required for data integration and athlete-grouped validation but are not used as predictive features. The study focuses on aggregate findings rather than publishing individual-level predictions.
+
+\textbf{Potential biases and fairness.} The datasets may reflect historical inequalities in access to sporting resources, Olympic participation and competitive opportunities. Differences in representation across sexes, countries and event categories may also affect model performance. To assess potential disparities, we evaluate model performance across sex and event categories using PR-AUC and recall. Differences in these metrics should be interpreted considering group sizes and medal prevalence.
+
+\textbf{Transparency and explainability.} The comparison between interpretable and black-box models promotes transparency by allowing the analysis of both predictive performance and the factors associated with medal success. SHAP~\cite{lundberg2017} is used to examine feature contributions in black-box models, although these explanations describe model behaviour rather than causal relationships.
+
+\textbf{Fairness and accountability.} Characteristics such as sex, country and physical attributes must be interpreted carefully to avoid reinforcing stereotypes or discriminatory assumptions about athletic potential. The models are intended exclusively for academic and analytical purposes and should not be used to select, rank or exclude individual athletes. Researchers are responsible for communicating the limitations of the findings and preventing misleading interpretations of the results.
+
+\subsection{Tools and libraries}\label{sec:tools}
+\begin{sloppypar}
+All work was done in Python in Jupyter notebooks. \texttt{pandas}~\cite{mckinney2010} and \texttt{NumPy}~\cite{harris2020} for data handling and integration; \fgp{}~\cite{fgprofiling} for profiling the datasets; \texttt{scikit-}\allowbreak\texttt{learn}~\cite{pedregosa2011} for models, validation and metrics; \texttt{SHAP}~\cite{lundberg2017} for explanations; \texttt{Matplotlib}~\cite{hunter2007} for figures; and \texttt{statsmodels} for the logistic-regression odds ratios, confidence intervals and athlete-clustered standard errors.
+\end{sloppypar}
+
+%% =====================================================================
+\section{Results and Discussion}\label{sec:results}
+
+\subsection{Exploratory analysis within event categories}
+Figure~\ref{fig:effect_sizes} illustrates the standardised mean differences (Cohen's $d$) between medallists and non-medallists across event categories. The exploratory analysis reveals that the association between physical characteristics and medal success varies across event categories. In sprints, medallists tend to be taller ($d=0.53$), heavier ($d=0.52$) and slightly older ($d=0.34$) than non-medallists. In contrast, long-distance medallists tend to weigh less ($d=-0.40$), while marathon medallists tend to be younger ($d=-0.43$). Previous Olympic success shows a particularly strong association with medal outcomes. Athletes with no previous medals have a medal rate of 5.2\%, compared with 25.3\% for athletes with one previous medal and 50.0\% for those with three or more previous medals. However, the latter group contains relatively few observations. These findings highlight the importance of accounting for event-specific physical demands and previous Olympic experience when analysing medal success.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{figures/effect_sizes.png}
+    \caption{Standardised differences between medallists
+    and non-medallists, within event category and sex.}
+    \label{fig:effect_sizes}
+\end{figure}
+
+\subsection{Model comparison}
+Table~\ref{tab:results} compares the models. Models trained exclusively on physical characteristics (Set A) achieve limited predictive performance, with PR-AUC values ranging from 0.078 to 0.090, only slightly above the prevalence baseline of 0.064. In contrast, all models benefit substantially from the extended feature set (Set B), achieving PR-AUC values between 0.187 and 0.227. Gradient boosting achieves the highest PR-AUC (0.227), followed by random forest (0.216) and logistic regression (0.214). The relatively small differences between these three models, compared with their variability across folds, suggest that increased model complexity provides limited additional predictive value. Set~B also outperforms the baseline that uses previous medals only (PR-AUC $0.128 \pm 0.036$), so Olympic experience combined with country strength carries more information than a single history variable. Logistic regression therefore represents a competitive alternative while offering greater interpretability.
+
+\begin{table}[t]
+\caption{Out-of-fold results with athlete-grouped validation (mean and standard deviation across five folds).}\label{tab:results}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{llrrr}
+\toprule
+Model & Set & PR-AUC & ROC-AUC & F1 \\
+\midrule
+Prevalence & –	& 0.064	& 0.500 & - \\
+Previous medals & –	& 0.128 ± 0.036	& 0.598 ± 0.017	& 0.255 ± 0.046 \\
+\midrule
+Logistic regression & A & 0.090 ± 0.019	& 0.591 ± 0.020	& 0.136 ± 0.014 \\
+ & B & 0.214 ± 0.053 & 0.769 ± 0.016 & 0.269 ± 0.037 \\
+Decision tree & A & 0.078 ± 0.012	& 0.572 ± 0.021	& 0.130 ± 0.013 \\
+ & B & 0.187 ± 0.048 & 0.755 ± 0.027 & 0.276 ± 0.039 \\
+Random forest & A & 0.082 ± 0.011	& 0.574 ± 0.006	& 0.134 ± 0.014 \\
+ & B & 0.216 ± 0.063 & 0.763 ± 0.013 & 0.273 ± 0.035 \\
+Gradient boosting & A & 0.088 ± 0.012	& 0.600 ± 0.017	& 0.142 ± 0.018 \\
+ & B & 0.227 ± 0.064 & 0.781 ± 0.022 & 0.289 ± 0.043 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Do Olympic experience and country strength add predictive value beyond the physical profile?}
+Athlete-level bootstrap analysis confirms the additional predictive value of Olympic experience and historical country strength. The improvement in PR-AUC from Set A to Set B is 0.127 for logistic regression (95\% CI: [0.100, 0.155]) and 0.139 for gradient boosting (95\% CI: [0.112, 0.170]). Both confidence intervals exclude zero, supporting the improvement associated with the extended feature set. Temporal validation further supports these findings. 
+
+Gradient boosting with Set B achieves a PR-AUC of 0.226 in 2012 and 0.324 in 2016. However, when considering only athletes not previously observed during training, performance decreases to 0.118 and 0.191, respectively. These results indicate that historical information is particularly useful for identifying successful returning athletes, while predicting medal success among Olympic newcomers remains considerably more challenging. For these newcomers, the physical profile alone (Set~A) reaches a PR-AUC of only 0.04--0.08, close to the base rate of 5.6--6.4\%, i.e.\ it does not identify future medallists.
+
+\subsection{Explanations}
+\paragraph{Logistic regression.} Previous Olympic medals show the strongest adjusted association with medal success (OR = 4.75 per unit of log-transformed previous medals), followed by historical country strength (OR = 1.75 per unit of the log-transformed variable) and previous Olympic participations (OR = 1.52 per additional Games). Age is negatively associated with medal success after controlling for the remaining variables (OR = 0.66 per standard deviation). Height, weight and BMI do not show statistically detectable independent associations, potentially reflecting their strong interdependence.
+
+\paragraph{Decision tree.} The decision rules reinforce the relevance of previous Olympic medals and historical country strength. Athletes with no previous medals and low historical country strength have a medal rate of approximately 2.1\%, whereas athletes with previous medals, strong country-level performance and age no more than 1.5 standard deviations above their group mean reach a medal rate of 42.4\%.
+
+\paragraph{SHAP analysis.}As shown in Figure~\ref{fig:shap}, historical country strength emerges as the most influential feature in the gradient boosting model, followed by previous Olympic participations, previous medals and age. This is broadly consistent with the findings from logistic regression and the decision tree, reinforcing the importance of historical information beyond physical characteristics alone.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{figures/shap_summary.png}
+    \caption{SHAP values of the best black-box model.}
+    \label{fig:shap}
+\end{figure}
+
+\subsection{Performance by sex and event category}
+The best-performing model shows similar predictive performance across sexes, with PR-AUC values of 0.230 for female athletes and 0.221 for male athletes. Recall is also comparable, at 0.448 and 0.437, respectively. However, predictive performance varies considerably across event categories. Jumps achieve the highest absolute PR-AUC (0.289), while sprints achieve a PR-AUC of 0.263 despite a particularly low medal prevalence of 0.044. Marathon, middle-distance events and race walking exhibit relatively low recall, at 0.271, 0.290 and 0.318, respectively. These differences suggest that the available features capture the determinants of medal success more effectively in some event categories than in others. Nevertheless, comparisons should account for differences in group size and medal prevalence.
+
+\subsection{Design decisions and limitations}
+Several methodological decisions were made to ensure consistency between the research question, the available data and the evaluation framework. However, these decisions also introduce limitations that must be considered when interpreting the results.
+
+\paragraph{Binary classification and unit of analysis.} Medal success was formulated as a binary classification problem rather than predicting the number or type of medals. Since only approximately 4.6\% of positive records correspond to athletes winning two medals within the same event category and Olympic edition, this formulation preserves most of the relevant outcome information while simplifying the modelling task. Aggregating observations by athlete, Games and event category also avoids giving disproportionate weight to athletes competing in multiple events within the same category. Nevertheless, this approach does not distinguish between medal types, multiple medals or event-specific performances.
+\paragraph{Event categorisation and exclusion of relays.} Grouping athletics events into nine categories accounts for the different physical demands of the sport while maintaining sufficient observations for analysis. Relay events were excluded because their outcomes depend on collective rather than exclusively individual performance. However, grouping events may obscure differences between individual disciplines within the same category, and the findings cannot be generalised to relay events.
+\paragraph{Validation strategy.} Athlete-grouped validation reduces the risk of information leakage arising from repeated observations of the same athlete, particularly given that height and weight remain constant across Olympic editions in the dataset. Temporal validation complements this approach by assessing model performance on later Olympic Games. However, the limited number of available editions restricts the number of temporal evaluation periods and the generalisability of the findings to future Games.
+\paragraph{Missing data and standardisation.} The implemented group-based mean imputation strategy allows observations with missing physical attributes to be retained while accounting for differences between event categories and sexes. Nevertheless, mean imputation may reduce variability and obscure individual differences. Standardising physical characteristics within these groups facilitates comparisons between athletes with different physical demands, although the resulting values are less directly interpretable than the original measurements. Computing preprocessing statistics exclusively from the training data is essential to prevent information leakage.
+\paragraph{Data limitations.} Height and weight are recorded as static athlete-level attributes rather than measurements taken at each Olympic edition, preventing the analysis of changes in physical characteristics over time. Furthermore, the absence of relevant biographical information for Tokyo 2020 and Paris 2024 restricts the integrated analysis to eight Olympic Games between 1988 and 2016. Changes in the Olympic programme, particularly the introduction and discontinuation of women's events, may also affect comparisons across editions. Medal reallocations following disqualifications are only captured when reflected in the original data sources.
+\paragraph{Interpretation and generalisability.} The available variables capture only part of the factors associated with Olympic success. Other potentially relevant characteristics, such as personal bests, training history, injuries and access to sporting resources, are not included. Moreover, historical country-level medal performance is an indirect indicator of national sporting strength rather than a direct measurement of investment or infrastructure. As the dataset includes only athletes who qualified for the Olympic Games, the findings should not be generalised to the wider athletic population. Finally, the relationships identified by the models represent statistical associations and should not be interpreted as causal effects.
+\paragraph{Model configuration.} Model hyperparameters were fixed rather than systematically optimised. Therefore, the reported results reflect the selected model configurations and do not establish the maximum achievable performance of each algorithm.
+\paragraph{Historical country harmonisation.}Mapping historical country codes to successor states facilitates the computation of country-level medal histories. However, changes in political boundaries and national sporting systems may introduce distortions in historical comparisons.
+%% =====================================================================
+\section{Conclusions}\label{sec:conclusions}
+This study investigated which athlete characteristics are most strongly associated with winning an Olympic medal in individual athletics events between 1988 and 2016. The results demonstrate that physical characteristics exhibit event-specific associations with medal success but provide limited predictive information when considered alone. Incorporating previous Olympic experience and historical country strength substantially improves model performance, with gradient boosting achieving the highest PR-AUC of 0.227.
+Furthermore, logistic regression achieves comparable predictive performance, suggesting that interpretable models can provide valuable insights without requiring substantially more complex approaches.
+The main limitations include static anthropometric measurements, the restricted number of Olympic editions and the absence of detailed athletic performance indicators. The identified relationships represent statistical associations rather than causal effects.
+Future work could incorporate personal bests recorded before each Olympic edition, more recent athlete-level data and event-specific models to improve the understanding of Olympic medal success.
+%% === END OF BODY: the text above must end on or before page 8 ===
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+%% =====================================================================
+\FloatBarrier
+\clearpage
+\onecolumn
+\appendix
+\section{Attribute description and operations}\label{app:attributes}
+\begin{table}[h]
+\caption{Results dataset: attributes, quality issues and operations.}
+\scriptsize
+\begin{tabularx}{\textwidth}{llrXX}
+\toprule
+Attribute & Type & Missing & Issue / note & Operation \\
+\midrule
+player\_id & int & 0\% & Unstable identifier; does not reliably identify the athlete & Not used \\
+Name & string & 0\% & First and last name, no accents, name fragments & Normalise; first and last token \\
+Sex & string & 0\% & M / F & Binary \texttt{female} \\
+Team & string & 0\% & 1,193 values, includes boat names & Dropped (NOC used) \\
+NOC & string & 0\% & IOC country codes; successor states & Country key; map successors \\
+Year, City, Season & int, string & 0\% & Season is constant (Summer) & Keep Year; drop City and Season \\
+Sport & string & 0\% & 76 values & Filter \texttt{Athletics} \\
+Event & string & 0\% & Naming changes across editions & Group into 9 categories; drop relays \\
+Medal & string & 0\% & Gold / Silver / Bronze / No medal & Target: at least one medal in the category \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[h]
+\caption{Biographical dataset: attributes, quality issues and operations.}
+\scriptsize
+\begin{tabularx}{\textwidth}{llrXX}
+\toprule
+Attribute & Type & Missing & Issue / note & Operation \\
+\midrule
+ID & int & 0\% & Stable athlete identifier & Athlete key; group for validation \\
+Name & string & 0\% & Full name & Normalise; first and last token \\
+Age & float & 3.2\% (0.2\%$^*$) & Varies by edition & z-score by category and sex \\
+Height, Weight & float & $\approx$30\% (2.1\%$^*$) & Constant per athlete; empty for 2020 and 2024 & z-score by category and sex; impute group mean + indicator; derive BMI \\
+Sport, Event & string & 9.8\% & Empty for 2020 and 2024 & Filter \texttt{Athletics}; group event \\
+Medal & string & 85.2\% & Missing means no medal & Count previous medals (\texttt{prior\_medals}) \\
+Team, Games, City, Season & string & 0\% & Redundant & Dropped \\
+NOC, Sex, Year & string, int & 0\% & Join keys & Kept \\
+\midrule
+\multicolumn{5}{l}{Derived: \texttt{Event category}, \texttt{BMI}, \texttt{prior\_games}, \texttt{prior\_medals}, \texttt{country\_prev\_medals}, \texttt{medal} (target).} \\
+\multicolumn{5}{l}{$^*$ Share missing in the analysis scope (athletics, 1988--2016).} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\FloatBarrier
+\section{Data excerpts}\label{app:excerpts}
+\begin{table}[H]
+\caption{Excerpt of the original results dataset (athletics, 2012; columns \texttt{Team}, \texttt{Season}, \texttt{City} and \texttt{Sport} omitted). Note that the same athlete has a different \texttt{player\_id} in every row.}\label{tab:ex-res}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{rlccrlr}
+\toprule
+player\_id & Name & Sex & NOC & Year & Event & Medal \\
+\midrule
+24880 & Usain Bolt & M & JAM & 2012 & Athletics Men's 100 metres & Gold \\
+24881 & Usain Bolt & M & JAM & 2012 & Athletics Men's 200 metres & Gold \\
+24882 & Usain Bolt & M & JAM & 2012 & Athletics Men's 4 x 100 metres Relay & Gold \\
+63843 & Jessica Ennis-hill & F & GBR & 2012 & Athletics Women's Heptathlon & Gold \\
+72483 & Shelly-Ann Fraser-pryce & F & JAM & 2012 & Athletics Women's 100 metres & Gold \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[H]
+\caption{Excerpt of the original biographical dataset (same athletes and Games). \texttt{ID} is stable, names are written in full and \texttt{Height}/\texttt{Weight} repeat across Games.}\label{tab:ex-phy}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{rlcrrrcrll}
+\toprule
+ID & Name & Sex & Age & Height & Weight & NOC & Year & Event & Medal \\
+\midrule
+13029 & Usain St. Leo Bolt & M & 25 & 196 & 95 & JAM & 2012 & Athletics Men's 100 metres & Gold \\
+13029 & Usain St. Leo Bolt & M & 25 & 196 & 95 & JAM & 2012 & Athletics Men's 200 metres & Gold \\
+13029 & Usain St. Leo Bolt & M & 25 & 196 & 95 & JAM & 2012 & Athletics Men's 4 x 100 metres Relay & Gold \\
+32710 & Jessica Phyllis Ennis-Hill & F & 26 & 165 & 57 & GBR & 2012 & Athletics Women's Heptathlon & Gold \\
+36870 & Shelly-Ann Fraser-Pryce & F & 25 & 160 & 57 & JAM & 2012 & Athletics Women's 100 metres & Gold \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[H]
+\caption{Extracted data: athletics entries after filtering (Year $\geq$ 1988) and event grouping. Relay rows are excluded from the analysis.}\label{tab:ex-ext}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccll}
+\toprule
+Name & NOC & Year & Sex & Event & Event category & Medal \\
+\midrule
+Usain Bolt & JAM & 2012 & M & Athletics Men's 100 metres & Sprints & Gold \\
+Usain Bolt & JAM & 2012 & M & Athletics Men's 200 metres & Sprints & Gold \\
+Usain Bolt & JAM & 2012 & M & Athletics Men's 4 x 100 metres Relay & Relays (excluded) & Gold \\
+Jessica Ennis-hill & GBR & 2012 & F & Athletics Women's Heptathlon & Combined Events & Gold \\
+Shelly-Ann Fraser-pryce & JAM & 2012 & F & Athletics Women's 100 metres & Sprints & Gold \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[H]
+\caption{Integrated data: one row per athlete $\times$ Games $\times$ event category (Bolt's 100\,m and 200\,m become a single \emph{Sprints} row with \texttt{medal}=1). \texttt{bio\_id} comes from the biographical dataset.}\label{tab:ex-int}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrcccrrrrrrrr}
+\toprule
+Name & bio\_id & NOC & Year & Sex & Event category & Age & Height & Weight & BMI & prior\_games & prior\_medals & medal \\
+\midrule
+Jessica Ennis-hill & 32710 & GBR & 2012 & F & Combined Events & 26 & 165 & 57 & 20.9 & 0 & 0 & 1 \\
+Shelly-Ann Fraser-pryce & 36870 & JAM & 2012 & F & Sprints & 25 & 160 & 57 & 22.3 & 1 & 1 & 1 \\
+Usain Bolt & 13029 & JAM & 2012 & M & Sprints & 25 & 196 & 95 & 24.7 & 2 & 2 & 1 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\FloatBarrier
+\section{Estimated contribution hours}\label{app:hours}
+\begin{table}[h]
+\caption{Estimated hours per student. \todo{fill in at the end of the project.}}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Student & Data & Integr. & Model. & Writing & Total \\
+\midrule
+Clara Forrellat (68375) & -- & -- & -- & -- & -- \\
+Matilde Fortes (56539) & -- & -- & -- & -- & -- \\
+Sara Rebolo (68438) & -- & -- & -- & -- & -- \\
+Tom\'as Camacho (68067) & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\end{document}

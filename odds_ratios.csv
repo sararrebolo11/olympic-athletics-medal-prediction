@@ -1,0 +1,18 @@
+,OR,CI_low,CI_high,p
+female,0.996,0.862,1.151,0.959
+z_age,0.663,0.602,0.729,0.0
+z_height,0.909,0.665,1.242,0.548
+z_weight,1.26,0.825,1.925,0.285
+z_bmi,0.83,0.591,1.165,0.282
+missing_bio,0.37,0.142,0.966,0.042
+cat_Combined Events,1.71,1.179,2.48,0.005
+cat_Hurdles and Steeplechase,1.601,1.204,2.128,0.001
+cat_Jumps,1.768,1.358,2.301,0.0
+cat_Long Distance,1.569,1.139,2.161,0.006
+cat_Marathon,0.812,0.569,1.159,0.251
+cat_Middle Distance,1.576,1.152,2.155,0.004
+cat_Race Walking,1.21,0.866,1.69,0.264
+cat_Throws,1.621,1.239,2.12,0.0
+prior_games,1.52,1.338,1.728,0.0
+log_prior_medals,4.747,3.66,6.156,0.0
+log_country_prev_medals,1.745,1.642,1.856,0.0

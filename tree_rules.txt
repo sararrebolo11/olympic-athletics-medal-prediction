@@ -1,0 +1,22 @@
+|--- log_prior_medals <= 0.35
+|   |--- log_country_prev_medals <= 2.64
+|   |   |--- log_country_prev_medals <= 0.90
+|   |   |   |--- weights: [6240.00, 136.00] class: 0
+|   |   |--- log_country_prev_medals >  0.90
+|   |   |   |--- weights: [5142.00, 276.00] class: 0
+|   |--- log_country_prev_medals >  2.64
+|   |   |--- z_age <= 1.12
+|   |   |   |--- weights: [1565.00, 293.00] class: 0
+|   |   |--- z_age >  1.12
+|   |   |   |--- weights: [220.00, 15.00] class: 0
+|--- log_prior_medals >  0.35
+|   |--- z_age <= 1.50
+|   |   |--- log_country_prev_medals <= 2.60
+|   |   |   |--- weights: [294.00, 96.00] class: 0
+|   |   |--- log_country_prev_medals >  2.60
+|   |   |   |--- weights: [136.00, 100.00] class: 0
+|   |--- z_age >  1.50
+|   |   |--- z_bmi <= 0.46
+|   |   |   |--- weights: [119.00, 27.00] class: 0
+|   |   |--- z_bmi >  0.46
+|   |   |   |--- weights: [65.00, 7.00] class: 0
