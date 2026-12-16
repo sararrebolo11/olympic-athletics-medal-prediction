@@ -1,7 +1,7 @@
 %% Foundations of Data Science 2026/27 -- project report
 %% ACM Conference Proceedings Primary Article Template (acmart, sigconf)
 %% Limit: 8 pages for the body (excluding references and appendices).
-%% Search for "TODO" (in red in the PDF) to find everything that still needs content.
+
 \documentclass[sigconf,nonacm]{acmart}
 
 \usepackage{tabularx}
@@ -57,8 +57,7 @@ As previously discussed, the main goal of this study is to identify the athlete 
 
 Addressing these objectives involves several methodological challenges. First, the substantial heterogeneity across athletics disciplines requires an analytical approach that accounts for differences in their physical and physiological demands. Second, medal-winning observations represent a small minority of the dataset \(6.4 \% \), resulting in class imbalance that must be considered during model training and evaluation. Third, integrating the two data sources presents record-linkage challenges due to differences in athlete identifiers and name formats. Furthermore, height and body mass measurements are recorded as static athlete-level characteristics rather than as time-varying measurements.
 
-This study contributes to the literature by developing and documenting an integrated athlete-level dataset comprising 14,731 records from two open data sources. It also introduces a record-linkage procedure that achieves near-complete matching between the two sources, substantially outperforming exact matching based on athlete name, country, and year, which links fewer than 40\% of records. Furthermore, the study provides a comparative evaluation of interpretable and black-box classification models using athlete-grouped and temporal validation strategies, complemented by SHAP-based explanations to assess the relative importance of individual variables. Beyond the methodological contributions, the study provides insights into the athlete characteristics associated with Olympic medal success in athletics, while discussing the scope and limitations of these associations, particularly the distinction between predictive relationships and causal effects. The code and procedures used in this study are available at [repository link].
-
+This study contributes to the literature by developing and documenting an integrated athlete-level dataset comprising 14,731 records from two open data sources. It also introduces a record-linkage procedure that achieves near-complete matching between the two sources, substantially outperforming exact matching based on athlete name, country, and year, which links fewer than 40\% of records. Furthermore, the study provides a comparative evaluation of interpretable and black-box classification models using athlete-grouped and temporal validation strategies, complemented by SHAP-based explanations to assess the relative importance of individual variables. Beyond the methodological contributions, the study provides insights into the athlete characteristics associated with Olympic medal success in athletics, while discussing the scope and limitations of these associations, particularly the distinction between predictive relationships and causal effects. The code and procedures used in this study are available at \href{https://github.com/sararrebolo11/olympic-athletics-medal-prediction}{GitHub repository}.
 
 
 \subsection{Report Overview}
